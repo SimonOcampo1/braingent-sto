@@ -101,9 +101,17 @@ inline.
 
 ---
 
-## 3. Automatic cross-project recall (**gap**)
+## 3. Automatic cross-project recall — done
 
-**Today.** Native auto memory loads `MEMORY.md` for *the repo you are in*. What
+**Done.** `braingent recall`, for a `SessionStart` hook (it reads the hook's
+`cwd` from stdin). Memories from the *other* projects only: this one's are
+already loaded, other machines' copies included, by `import_memory`. Up to 6
+`user`/`feedback` first, because they are about the person and hold anywhere,
+then the most recent of the rest, 12 lines, ~1.8 KB, ids as `project/slug`
+that `read` resolves to the newest copy. No pref: installing the hook is the
+opt-in. It ships in the plugin with item 10.
+
+**Was.** Native auto memory loads `MEMORY.md` for *the repo you are in*. What
 you learned in another repo, or on the other machine, surfaces only if you
 remember to ask.
 

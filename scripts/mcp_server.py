@@ -91,6 +91,11 @@ def read(id):
     kind, _, rest = id.partition(":")
     if kind == "memory":
         path = _inside(srv.KNOWLEDGE_MEMORY, rest + ".md")
+        if path is None and rest.count("/") == 1:  # project/slug: the newest copy
+            proj, slug = rest.split("/")
+            copies = [c for c in (_inside(srv.KNOWLEDGE_MEMORY, f"{proj}/{d.name}/{slug}.md")
+                                  for d in (srv.KNOWLEDGE_MEMORY / proj).glob("*/")) if c]
+            path = max(copies, key=lambda c: c.stat().st_mtime, default=None)
     elif kind == "note":
         path = _inside(srv.REPO_ROOT / "vault", rest)
     elif kind == "session":
@@ -118,6 +123,47 @@ def sync_status():
 
 
 CALLS = {"search": search, "read": read, "sync_status": sync_status}
+
+RECALL_LINES = 12
+RECALL_ABOUT_YOU = 6    # of those, at most this many user/feedback
+RECALL_DESC = 80        # chars per description; the block stays under ~2 KB
+
+
+def recall_block(cwd):
+    """What a `SessionStart` hook prints: memories from the user's *other*
+    projects, one line each.
+
+    This project's memories are already in context: Claude Code loads its own
+    `MEMORY.md`, and `import_memory` brought the other machines' copies into
+    the same directory. What it never sees is the rest of the repo. `user` and
+    `feedback` go first because they are about the person, so they hold in any
+    project; the rest is the most recent, as a hint of what else exists. An
+    index, never full text: `read` is one call away.
+    """
+    here = srv.project_of_cwd(cwd)
+    seen, about, other = set(), [], []
+    for p in srv.list_memory():
+        if p["project"] == here:
+            continue
+        for m in p["memories"]:
+            if m["slug"] in seen:
+                continue
+            seen.add(m["slug"])
+            (about if m["type"] in ("user", "feedback") else other).append((p, m))
+    about.sort(key=lambda x: -x[1]["mtime"])
+    other.sort(key=lambda x: -x[1]["mtime"])
+    picked = about[:RECALL_ABOUT_YOU]
+    picked += other[:RECALL_LINES - len(picked)]
+    if not picked:
+        return ""
+    lines = ["## From your other work (braingent)"]
+    for p, m in picked:
+        desc = (m["description"] or "").replace("\n", " ").replace('\\"', '"')
+        if len(desc) > RECALL_DESC:
+            desc = desc[:RECALL_DESC - 1] + "…"
+        lines.append(f"- memory:{p['project']}/{m['slug']} [{m['type']}] {desc}")
+    lines.append("Full text: the braingent `read` tool with the id; `search` for anything else.")
+    return "\n".join(lines)
 
 
 def handle(msg):

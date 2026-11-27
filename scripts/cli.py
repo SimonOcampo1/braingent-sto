@@ -1194,7 +1194,18 @@ CLI = {
     "data": cmd_data,
     "act": cmd_act,
     "mcp": lambda: __import__("mcp_server").serve(),  # lazy: it imports ui_data, which imports cli
+    "recall": lambda: {"message": __import__("mcp_server").recall_block(_hook_cwd())},
 }
+
+
+def _hook_cwd():
+    """The cwd a Claude Code hook was given on stdin, or ours when run by hand."""
+    if not sys.stdin.isatty():
+        try:
+            return json.loads(sys.stdin.read() or "{}").get("cwd") or os.getcwd()
+        except ValueError:
+            pass
+    return os.getcwd()
 
 
 def _install_launchers():
