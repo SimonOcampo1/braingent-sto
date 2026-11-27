@@ -1193,6 +1193,7 @@ CLI = {
     "ui": cmd_ui,
     "data": cmd_data,
     "act": cmd_act,
+    "mcp": lambda: __import__("mcp_server").serve(),  # lazy: it imports ui_data, which imports cli
 }
 
 

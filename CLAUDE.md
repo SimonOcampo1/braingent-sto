@@ -19,6 +19,6 @@ When a significant thread closes in this repo (a bug solved, a decision taken, r
 ## Tests
 
 ```
-cd scripts && python test_sessions_server.py && python test_dream_extract.py && python test_cli.py && python test_ui_data.py
+cd scripts && python test_sessions_server.py && python test_dream_extract.py && python test_cli.py && python test_ui_data.py && python test_mcp_server.py
 cd tui && go test ./...
 ```

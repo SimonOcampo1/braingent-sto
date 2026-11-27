@@ -34,10 +34,17 @@ Steps 2–5 are the whole gap. The rest of this list is polish around them.
 
 ---
 
-## 1. `braingent mcp` — recall inside the session (**gap**)
+## 1. `braingent mcp` — recall inside the session — done
 
-**Today.** STO *moves* files. During a session Claude only sees what Claude Code
-itself loads; it cannot ask the repo anything.
+**Done.** `scripts/mcp_server.py`, stdlib, launched as `braingent mcp`. Three
+tools, not four: `search` (over `search_all`, so memories, sessions and vault
+notes in one ranked list, one copy per memory), `read` (full text of one id)
+and `sync_status`. Two layers of disclosure, ids then text, not three. Register
+it with `claude mcp add --scope user braingent -- braingent mcp` until item 10
+ships it in the plugin.
+
+**Was.** STO *moved* files. During a session Claude only saw what Claude Code
+itself loads; it could not ask the repo anything.
 
 **Why.** This is what separates STO from
 [claude-mem](https://github.com/thedotmack/claude-mem),
