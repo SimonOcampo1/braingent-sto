@@ -39,11 +39,28 @@ _SECRET_RE = re.compile(
     r"|AQ\.[A-Za-z0-9._-]{20,}"
     r"|AIza[A-Za-z0-9_-]{30,}"
     r"|gh[pousr]_[A-Za-z0-9]{20,}"
+    r"|xox[baprs]-[A-Za-z0-9-]{10,}"
+    r"|AKIA[A-Z0-9]{16}"
+    r"|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"
+    r"|-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----"
+)
+# A secret pasted in words: "password: x", "contraseña es x", "API_KEY=x",
+# "https://user:x@host". The label stays, the value goes. A value must hold a
+# digit or a symbol, so code that only names the field ("password: string")
+# is left alone. Values stop at quotes and backslashes: these run over raw
+# .jsonl lines, which must stay valid JSON.
+# ponytail: a password made only of letters, or holding a quote, slips through.
+_VAL = r"(?=[^\s\"'\\,;]*[\d%_!@#$^&*+=?])[^\s\"'\\,;]{6,}"
+_LABELED_RE = re.compile(
+    r"(?i)((?:pass(?:word)?|passwd|pwd|contrase[ñn]a|clave|secret|token"
+    r"|api[_-]?key|access[_-]?key)\w*(?:\s*[:=]\s*|\s+(?:es|is)\s+))" + _VAL
+    + r"|(://[^\s:/@\"']+:)" + _VAL + r"(?=@)"
 )
 
 
 def _redact(s):
-    return _SECRET_RE.sub("[REDACTED]", s)
+    s = _SECRET_RE.sub("[REDACTED]", s)
+    return _LABELED_RE.sub(lambda m: (m.group(1) or m.group(2)) + "[REDACTED]", s)
 
 
 def parse_lines(lines):
