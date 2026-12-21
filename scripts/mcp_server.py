@@ -125,7 +125,7 @@ def sync_status():
 CALLS = {"search": search, "read": read, "sync_status": sync_status}
 
 RECALL_LINES = 12
-RECALL_ABOUT_YOU = 6    # of those, at most this many user/feedback
+RECALL_ABOUT_YOU = 6    # of those, at most this many `user`
 RECALL_DESC = 80        # chars per description; the block stays under ~2 KB
 
 
@@ -135,10 +135,13 @@ def recall_block(cwd):
 
     This project's memories are already in context: Claude Code loads its own
     `MEMORY.md`, and `import_memory` brought the other machines' copies into
-    the same directory. What it never sees is the rest of the repo. `user` and
-    `feedback` go first because they are about the person, so they hold in any
-    project; the rest is the most recent, as a hint of what else exists. An
-    index, never full text: `read` is one call away.
+    the same directory. What it never sees is the rest of the repo. `user`
+    goes first because it is about the person, so it holds in any project; the
+    rest is the most recent, as a hint of what else exists. `feedback` is left
+    out: Claude Code saves it per project ("menus in rows in lifestyle-app",
+    "argument style for the thesis"), so in another repo it is noise, and what
+    holds everywhere belongs in the global CLAUDE.md. An index, never full
+    text: `read` is one call away.
     """
     here = srv.project_of_cwd(cwd)
     seen, about, other = set(), [], []
@@ -146,10 +149,10 @@ def recall_block(cwd):
         if p["project"] == here:
             continue
         for m in p["memories"]:
-            if m["slug"] in seen:
+            if m["slug"] in seen or m["type"] == "feedback":
                 continue
             seen.add(m["slug"])
-            (about if m["type"] in ("user", "feedback") else other).append((p, m))
+            (about if m["type"] == "user" else other).append((p, m))
     about.sort(key=lambda x: -x[1]["mtime"])
     other.sort(key=lambda x: -x[1]["mtime"])
     picked = about[:RECALL_ABOUT_YOU]

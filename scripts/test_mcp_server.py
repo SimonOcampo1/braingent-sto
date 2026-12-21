@@ -41,23 +41,25 @@ def test_read_memory_and_refuse_traversal():
             srv.KNOWLEDGE_MEMORY = old
 
 
-def test_recall_skips_this_project_and_puts_you_first():
+def test_recall_skips_this_project_and_feedback_and_puts_you_first():
     old_mem, old_proj = srv.KNOWLEDGE_MEMORY, srv.project_of_cwd
     with tempfile.TemporaryDirectory() as d:
         srv.KNOWLEDGE_MEMORY = Path(d)
         for proj, mach, slug, typ in [("here", "pc", "local-one", "user"),
                                       ("other", "pc", "a-fact", "project"),
-                                      ("other", "nb", "a-pref", "feedback")]:
+                                      ("other", "nb", "a-pref", "feedback"),
+                                      ("other", "nb", "about-me", "user")]:
             (Path(d) / proj / mach).mkdir(parents=True, exist_ok=True)
             (Path(d) / proj / mach / f"{slug}.md").write_text(
-                f"---\nname: {slug}\ndescription: about {slug}\ntype: {typ}\n---\nbody",
+                f"---\nname: {slug}\ndescription: about {slug}\nmetadata:\n  type: {typ}\n---\nbody",
                 encoding="utf-8")
         srv.project_of_cwd = lambda cwd, fallback="": "here"
         try:
             block = mcp.recall_block("/x").splitlines()
-            assert [b.split()[1] for b in block[1:3]] == ["memory:other/a-pref",
+            assert [b.split()[1] for b in block[1:3]] == ["memory:other/about-me",
                                                           "memory:other/a-fact"]
             assert "local-one" not in "\n".join(block)
+            assert "a-pref" not in "\n".join(block)  # feedback is per project
             assert mcp.read("memory:other/a-pref").endswith("body")  # project/slug resolves
         finally:
             srv.KNOWLEDGE_MEMORY, srv.project_of_cwd = old_mem, old_proj
@@ -80,6 +82,6 @@ def test_stdio_loop_keeps_stdout_clean():
 if __name__ == "__main__":
     test_handshake_and_tool_list()
     test_read_memory_and_refuse_traversal()
-    test_recall_skips_this_project_and_puts_you_first()
+    test_recall_skips_this_project_and_feedback_and_puts_you_first()
     test_stdio_loop_keeps_stdout_clean()
     print("ok")
