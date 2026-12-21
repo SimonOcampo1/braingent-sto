@@ -2,7 +2,7 @@
 
 `search` and `read` over your memories and vault notes, for Claude on claude.ai, the phone and cloud agents. Sessions stay local (`braingent mcp`).
 
-Deploy this folder as its own Vercel project (`npx vercel link`, then `npx vercel deploy --prod`), with:
+Deploy this folder as its own Vercel project (`npx vercel link`, then `npx vercel deploy --prod`). If the project is connected to the Git repo, set its Root Directory to `remote`: otherwise every push deploys the repo root, which has no `api/`, and the server answers 404. With Root Directory set, a push deploys it, and a manual deploy runs from the repo root. Variables:
 
 | Variable | What |
 |---|---|
