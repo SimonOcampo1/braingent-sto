@@ -1,0 +1,7 @@
+{
+  "rewrites": [
+    { "source": "/.well-known/:x*", "destination": "/api/mcp?r=/.well-known/:x*" },
+    { "source": "/oauth/:x*", "destination": "/api/mcp?r=/oauth/:x*" },
+    { "source": "/mcp", "destination": "/api/mcp?r=/mcp" }
+  ]
+}

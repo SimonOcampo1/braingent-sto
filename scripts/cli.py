@@ -342,8 +342,47 @@ def cmd_search(*terms):
     return {"message": "\n".join(out)}
 
 
+PACK_SKIP = {".git", "node_modules", "__pycache__", ".venv"}
+PACK_DIR = Path.home() / "braingent-skills"
+
+
+def pack_skill(src: Path, out_dir: Path):
+    """`<out_dir>/<name>.zip` with the skill folder inside, the shape claude.ai's
+    Settings > Capabilities > Skills takes. None, or what the upload would refuse:
+    claude.ai has no API for a person's skills, so the zip is the bridge."""
+    import re
+    import zipfile
+    meta = srv._frontmatter((src / "SKILL.md").read_text(encoding="utf-8", errors="replace"))
+    name, desc = meta.get("name", ""), meta.get("description", "")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", name):
+        return t("cli_pack_bad_name", name=name or "?")
+    if not desc or len(desc) > 1024:
+        return t("cli_pack_bad_desc", n=len(desc))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(out_dir / f"{name}.zip", "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(src.rglob("*")):
+            rel = f.relative_to(src)
+            if f.is_file() and not PACK_SKIP & set(rel.parts):
+                z.write(f, Path(name) / rel)
+    return None
+
+
 def cmd_skills(*args):
-    """braingent skills [<id>] — the list, or one SKILL.md through the pager."""
+    """braingent skills [<id>] — the list, or one SKILL.md through the pager.
+    braingent skills pack <name>... — zips for claude.ai."""
+    if args and args[0] == "pack":
+        if len(args) < 2:
+            return {"error": t("cli_pack_usage")}
+        personal = {Path(r["path"]).name: Path(r["path"]) for r in
+                    (srv.get_skill(x["id"]) for x in srv.list_skills()
+                     if x["source"] == "personal") if r}
+        lines, bad = [], False
+        for name in args[1:]:
+            err = t("cli_no_skill", id=name) if name not in personal else pack_skill(personal[name], PACK_DIR)
+            bad |= bool(err)
+            lines.append(f"  {_pad(name, 28, BOLD)}{c(err, RED) if err else c('ok', GREEN)}")
+        lines.append(c(t("cli_pack_done", dir=PACK_DIR), DIM))
+        return {"error" if bad else "message": "\n".join(lines)}
     if not args:
         rows = sorted(srv.list_skills(), key=lambda r: r["id"])
         if not rows:

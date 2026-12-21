@@ -33,6 +33,7 @@ Claude Code still has [no way to sync config and skills across machines](https:/
 - **Sessions that resume anywhere.** A chat from the laptop opens on the desktop with `claude --resume`: it is filed under the path this machine registered for the project. `braingent keep <id>` archives a transcript in full when the tool outputs matter.
 - **A TUI with one question on top.** Chats, Memories, Tools and Settings under a card that says in one phrase what Sync would move. It reads and acts only through `braingent data` / `braingent act`, so it holds no rule of its own. Built on first run with Go, or downloaded prebuilt when Go is missing.
 - **A memory graph.** Every memory of every machine as a 3D map, linked by its `[[wikilinks]]`: click a project to focus its part, read any memory in full, copy it with `c`. One offline HTML file in the TUI's accent, with a paper theme behind a button.
+- **On the phone and the web too.** `remote/` is an MCP server you deploy to Vercel: `search` and `read` over your memories and vault notes, read from your private repo through GitHub, so Claude on claude.ai, the phone or a cloud agent knows what your terminal knows. Your own skills go along as zips: `braingent skills pack <name>...`, then upload them in claude.ai.
 - **Inside Claude Code too.** The `sto-band` mod puts a band above the prompt with the same state (↓ waiting in the cloud, ↑ waiting here) and a Sync button that shows only when something is pending.
 
 <p align="center">
@@ -71,6 +72,7 @@ On every other machine, clone **your private repo**, run the same installer, the
 | `braingent resume <id>` / `keep <id>` | bring a session here / archive one in full |
 | `braingent update [--apply]` | updates to braingent itself, from `upstream` |
 | `braingent setup` | wires Claude Code: the recall hook and the MCP server (POSIX; safe to re-run) |
+| `braingent skills pack <name>...` | zips your skills for claude.ai → Settings → Capabilities → Skills |
 
 The mod, from Claude Code: `/plugin install sto-band --marketplace SimonOcampo1/braingent-sto`. Then `/braingent sync` syncs and `/braingent auto` toggles syncing on its own.
 
@@ -87,6 +89,7 @@ The mod, from Claude Code: `/plugin install sto-band --marketplace SimonOcampo1/
 scripts/      engine (sessions_server.py), CLI (cli.py), strings (i18n.py), graph template
 tui/          the Go TUI
 mod/          the Claude Code band
+remote/       the remote MCP server (Vercel, stdlib Python)
 knowledge/    what travels: sessions, memory, config  (only in your private repo)
 vault/        curated notes: raw/ → wiki/
 ```

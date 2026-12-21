@@ -433,6 +433,31 @@ def test_skills_lists_and_shows():
             old_color, old_list, old_get, old_page)
 
 
+def test_skills_pack_zips_for_claude_ai():
+    import tempfile
+    import zipfile
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d)
+        good = root / "good"
+        (good / "refs" / "__pycache__").mkdir(parents=True)
+        (good / "SKILL.md").write_text("---\nname: good\ndescription: does a thing\n---\nbody")
+        (good / "refs" / "a.md").write_text("ref")
+        (good / "refs" / "__pycache__" / "x.pyc").write_text("junk")
+        bad = root / "bad"
+        bad.mkdir()
+        (bad / "SKILL.md").write_text("---\nname: Bad Name\ndescription: x\n---\n")
+        long = root / "long"
+        long.mkdir()
+        (long / "SKILL.md").write_text("---\nname: long\ndescription: " + "x" * 1100 + "\n---\n")
+        out = root / "out"
+        assert cli.pack_skill(good, out) is None
+        names = zipfile.ZipFile(out / "good.zip").namelist()
+        assert sorted(names) == ["good/SKILL.md", "good/refs/a.md"]  # folder inside, junk out
+        assert "Bad Name" in cli.pack_skill(bad, out)
+        assert "1100" in cli.pack_skill(long, out)
+    assert "error" in cli.cmd_skills("pack")
+
+
 def test_usage_renders_limits_and_warns_without_ccusage():
     old_color, cli.COLOR = cli.COLOR, False
     old_snap = cli.srv.usage_snapshot
@@ -1201,6 +1226,7 @@ if __name__ == "__main__":
     test_search_splits_quoted_phrase_into_terms_for_snippet()
     test_search_lists_hits_and_reports_extras()
     test_skills_lists_and_shows()
+    test_skills_pack_zips_for_claude_ai()
     test_usage_renders_limits_and_warns_without_ccusage()
     test_machines_marks_the_local_one()
     test_memory_lists_shows_and_searches()
