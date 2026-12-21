@@ -774,6 +774,43 @@ def cmd_keep(sid=""):
                          kb=max(1, res["bytes"] // 1024))}
 
 
+# ponytail: `braingent` must be a real executable on PATH (POSIX launchers);
+# Windows needs a .cmd shim before this hook can run there.
+RECALL_HOOK = {"hooks": [{"type": "command", "command": "braingent recall", "timeout": 10}]}
+
+
+def install_recall_hook(claude_dir) -> bool:
+    """Put `braingent recall` in SessionStart. True when it was missing."""
+    f = Path(claude_dir) / "settings.json"
+    try:
+        data = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    starts = data.setdefault("hooks", {}).setdefault("SessionStart", [])
+    if any("braingent recall" in json.dumps(h) for h in starts):
+        return False
+    starts.append(RECALL_HOOK)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return True
+
+
+def cmd_setup():
+    """braingent setup — wire braingent into Claude Code: the SessionStart
+    recall hook and the `braingent mcp` server. Safe to run again."""
+    lines = [t("cli_setup_hook") if install_recall_hook(srv.CLAUDE_DIR) else t("cli_setup_hook_had")]
+    claude = shutil.which("claude")
+    if not claude:
+        lines.append(t("cli_setup_no_claude"))
+    elif subprocess.run([claude, "mcp", "get", "braingent"], capture_output=True).returncode == 0:
+        lines.append(t("cli_setup_mcp_had"))
+    else:
+        r = subprocess.run([claude, "mcp", "add", "--scope", "user", "braingent", "--", "braingent", "mcp"],
+                           capture_output=True, text=True)
+        lines.append(t("cli_setup_mcp") if r.returncode == 0 else t("cli_setup_mcp_failed", err=r.stderr.strip()[:200]))
+    return {"message": "\n".join(lines)}
+
+
 def cmd_resume(sid=""):
     """braingent resume <id> — bring an archived transcript into this machine.
 
@@ -1189,6 +1226,7 @@ CLI = {
     "machines": cmd_machines,
     "graph": cmd_graph,
     "keep": cmd_keep,
+    "setup": cmd_setup,
     "resume": cmd_resume,
     "ui": cmd_ui,
     "data": cmd_data,

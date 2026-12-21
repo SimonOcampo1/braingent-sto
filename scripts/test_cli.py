@@ -161,6 +161,23 @@ def test_search_finds_prompts_reloaded_from_cache():
         assert len(hits) == 1 and hits[0]["id"] == sid
 
 
+def test_setup_adds_the_recall_hook_once_and_keeps_the_others():
+    with tempfile.TemporaryDirectory() as d:
+        settings = Path(d) / "settings.json"
+        other = {"hooks": [{"type": "command", "command": "echo hi"}]}
+        settings.write_text(json.dumps({"model": "opus", "hooks": {"SessionStart": [other]}}),
+                            encoding="utf-8")
+        assert cli.install_recall_hook(Path(d)) is True
+        assert cli.install_recall_hook(Path(d)) is False  # idempotent
+        data = json.loads(settings.read_text(encoding="utf-8"))
+        starts = data["hooks"]["SessionStart"]
+        assert data["model"] == "opus" and starts[0] == other, data
+        assert sum("braingent recall" in json.dumps(h) for h in starts) == 1, starts
+    with tempfile.TemporaryDirectory() as d:  # no settings.json yet
+        assert cli.install_recall_hook(Path(d)) is True
+        assert "braingent recall" in (Path(d) / "settings.json").read_text(encoding="utf-8")
+
+
 def test_color_off_emits_no_ansi():
     old = cli.COLOR
     try:
@@ -1129,6 +1146,7 @@ if __name__ == "__main__":
     test_cached_sessions_drops_deleted_and_survives_corrupt_cache()
     test_cached_sessions_fills_the_project_path_registry()
     test_search_finds_prompts_reloaded_from_cache()
+    test_setup_adds_the_recall_hook_once_and_keeps_the_others()
     test_color_off_emits_no_ansi()
     test_unknown_command_lists_valid_ones()
     test_no_args_defaults_to_status()

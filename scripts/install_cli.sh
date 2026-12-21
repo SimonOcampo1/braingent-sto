@@ -124,3 +124,8 @@ case ":$PATH:" in
     *":$bin_dir:"*) ;;
     *) echo "open a new terminal (or add $bin_dir to PATH) and \`braingent\` is there" ;;
 esac
+
+# Wire braingent into Claude Code: the SessionStart recall hook and the MCP server.
+# ponytail: POSIX only; on Windows `braingent` is a PowerShell function a hook
+# cannot call, so install_cli.ps1 leaves this to a `braingent.cmd` shim later.
+"$bin_dir/braingent" setup || true

@@ -27,8 +27,9 @@ Claude Code still has [no way to sync config and skills across machines](https:/
 
 ## Features
 
+- **One brain across projects.** Every new session starts with your memories from your other projects (a `SessionStart` hook, about 1.8 KB), and the agent can search and read every session and memory of every machine mid-task through the `braingent mcp` server. The installer wires both.
 - **Built on the native memory, not beside it.** Claude Code already writes its memories as markdown under `~/.claude/projects/*/memory/`. braingent mirrors those exact files between machines: no second store, nothing to paste into `CLAUDE.md`, nothing new for the model to learn.
-- **One sync for everything.** Sessions, memories, the vault and the `~/.claude` modules you pick (`claude-md`, `settings`, `skills`, `agents`, `hooks`, `plugins`) move together, and missing plugins and marketplaces get installed on arrival. Transcripts are trimmed to prompts, tool names and errors and scrubbed of key-shaped strings before they reach a commit.
+- **One sync for everything.** Sessions, memories, the vault and the `~/.claude` modules you pick (`claude-md`, `settings`, `skills`, `agents`, `hooks`, `plugins`) move together, and missing plugins and marketplaces get installed on arrival. Transcripts are trimmed to prompts, tool names and errors and scrubbed of secrets (API keys, tokens, passwords pasted in plain words) before they reach a commit.
 - **Sessions that resume anywhere.** A chat from the laptop opens on the desktop with `claude --resume`: it is filed under the path this machine registered for the project. `braingent keep <id>` archives a transcript in full when the tool outputs matter.
 - **A TUI with one question on top.** Chats, Memories, Tools and Settings under a card that says in one phrase what Sync would move. It reads and acts only through `braingent data` / `braingent act`, so it holds no rule of its own. Built on first run with Go, or downloaded prebuilt when Go is missing.
 - **A memory graph.** Every memory of every machine as a 3D map, linked by its `[[wikilinks]]`: click a project to focus its part, read any memory in full, copy it with `c`. One offline HTML file in the TUI's accent, with a paper theme behind a button.
@@ -44,7 +45,7 @@ You need Python 3.11+ and `git`; Go is optional. On the first machine, clone the
 
 ```bash
 git clone https://github.com/SimonOcampo1/braingent-sto.git && cd braingent-sto
-sh scripts/install_cli.sh   # Windows: powershell -ExecutionPolicy Bypass -File scripts/install_cli.ps1
+sh scripts/install_cli.sh   # also runs `braingent setup`. Windows: powershell -ExecutionPolicy Bypass -File scripts/install_cli.ps1
 
 git remote rename origin upstream    # the public repo: where updates come from
 git remote add origin git@github.com:<you>/<private-repo>.git   # an empty private repo
@@ -69,6 +70,7 @@ On every other machine, clone **your private repo**, run the same installer, the
 | `braingent search <text>` | full text across every session of every machine |
 | `braingent resume <id>` / `keep <id>` | bring a session here / archive one in full |
 | `braingent update [--apply]` | updates to braingent itself, from `upstream` |
+| `braingent setup` | wires Claude Code: the recall hook and the MCP server (POSIX; safe to re-run) |
 
 The mod, from Claude Code: `/plugin install sto-band --marketplace SimonOcampo1/braingent-sto`. Then `/braingent sync` syncs and `/braingent auto` toggles syncing on its own.
 
