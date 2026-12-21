@@ -49,12 +49,12 @@ func TestActStreamsStepsAndReturnsTheFinalLine(t *testing.T) {
 {"step": "sending"}
 {"done": true, "message": "synced"}`, 0)
 	var steps []string
-	msg, err := c.Act(func(s string) { steps = append(steps, s) }, "sync", "--all")
+	msg, err := c.Act(func(s string, _ int) { steps = append(steps, s) }, "sync", "--all")
 	if err != nil || msg != "synced" || len(steps) != 2 || steps[1] != "sending" {
 		t.Fatalf("msg = %q, err = %v, steps = %v", msg, err, steps)
 	}
 	_, err = fake(t, `{"step": "bringing"}
-{"error": "no connection"}`, 0).Act(func(string) {}, "sync")
+{"error": "no connection"}`, 0).Act(func(string, int) {}, "sync")
 	if err == nil || err.Error() != "no connection" {
 		t.Fatalf("err = %v", err)
 	}

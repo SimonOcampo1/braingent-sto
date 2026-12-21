@@ -35,7 +35,11 @@ type loaded struct {
 	err  error
 }
 
-type stepMsg string
+// stepMsg is one step of a running act; pct is set (1-100) only by sync.
+type stepMsg struct {
+	text string
+	pct  int
+}
 
 type tickMsg struct{}
 
@@ -126,6 +130,7 @@ type Model struct {
 	limits   []sto.Limit
 	del      *deletion // the question of where to delete, while it is open
 	busy     string    // progress of a running act; keys wait while it is set
+	pct      int       // how far a running sync is, 0 when it says nothing
 	flash    string
 	failed   bool
 	spin     int // the frame of the spinner beside busy
@@ -191,7 +196,7 @@ func (m *Model) act(busy string, args ...string) tea.Cmd {
 	c, ch := m.c, make(chan tea.Msg, 16)
 	m.ch, m.busy, m.flash = ch, busy, ""
 	go func() {
-		msg, err := c.Act(func(s string) { ch <- stepMsg(s) }, args...)
+		msg, err := c.Act(func(s string, p int) { ch <- stepMsg{s, p} }, args...)
 		ch <- actDone{msg, err}
 	}()
 	return tea.Batch(listen(ch), tick())
@@ -817,10 +822,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tick()
 		}
 	case stepMsg:
-		m.busy = string(msg)
+		m.busy, m.pct = msg.text, msg.pct
 		return m, listen(m.ch)
 	case actDone:
-		m.busy, m.flash, m.failed = "", msg.msg, msg.err != nil
+		m.busy, m.pct, m.flash, m.failed = "", 0, msg.msg, msg.err != nil
 		if msg.err != nil {
 			m.flash = msg.err.Error()
 		}
@@ -978,6 +983,13 @@ func (m Model) card(W, ox, y int) []string {
 	}
 	inW := W - 4 - lipgloss.Width(btn) - 2*min(1, lipgloss.Width(btn))
 	body := []string{bold.Render(m.st.Phrase)}
+	if m.busy != "" && m.pct > 0 { // a running sync: its bar takes the phrase's place
+		label := fmt.Sprintf(" %3d%%  ", m.pct)
+		bw := max(10, min(40, inW-lipgloss.Width(label)-lipgloss.Width(m.busy)))
+		fill := bw * m.pct / 100
+		body[0] = ansi.Truncate(acc.Render(strings.Repeat("█", fill))+faint.Render(strings.Repeat("░", bw-fill))+
+			bold.Render(label)+m.busy, inW, "…")
+	}
 	var parts []string
 	for _, p := range m.st.Parts.Down {
 		parts = append(parts, acc.Render("↓ ")+p)
@@ -1029,6 +1041,10 @@ func tail(it *item, hit bool) ([]string, []int) {
 	return []string{it.sub}, []int{18}
 }
 
+// oneLine folds a title's newlines and tabs into single spaces: a chat titled
+// by a pasted log would otherwise spill onto the rows below it.
+func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
+
 func (m Model) row(it *item, width int, on bool) string {
 	cols, ws := tail(it, m.searching)
 	if m.searching && m.grouped { // the group title already names the project
@@ -1051,7 +1067,7 @@ func (m Model) row(it *item, width int, on bool) string {
 		lead = map[bool]string{true: " " + acc.Render("■") + " ", false: acc.Render("■")}[len(lead) == 3]
 	}
 	tw := max(4, width-lipgloss.Width(lead)-2-lipgloss.Width(t))
-	title := ansi.Truncate(it.title, tw, "…")
+	title := ansi.Truncate(oneLine(it.title), tw, "…")
 	r := lead + sym(it.state) + " " + title + strings.Repeat(" ", max(0, tw-lipgloss.Width(title))) + faint.Render(t)
 	if on {
 		return sel.Render(ansi.Strip(r))
@@ -1171,7 +1187,7 @@ func (m Model) side(width, ox, y int) []string {
 		return faint.Render(label+strings.Repeat(" ", 13-lipgloss.Width(label))) + ansi.Truncate(v, max(4, in-13), "…")
 	}
 	wrap := func(s string) string { return ansi.Wrap(s, in, "") }
-	out := []string{bold.Render(ansi.Truncate(it.title, in, "…"))}
+	out := []string{bold.Render(ansi.Truncate(oneLine(it.title), in, "…"))}
 	if w := m.stateWords(it.state); w != "" {
 		out = append(out, w)
 	}
@@ -1308,7 +1324,7 @@ func (m Model) page(W, H int) string {
 		r.top = max(0, min(r.top, len(r.lines)-bodyH))
 		body = r.lines[r.top:min(len(r.lines), r.top+bodyH)]
 	}
-	head := spread(brand.Render("braingent")+bold.Render(ansi.Truncate(r.title, W-30, "…")),
+	head := spread(brand.Render("braingent")+bold.Render(ansi.Truncate(oneLine(r.title), W-30, "…")),
 		faint.Render(fmt.Sprintf("%d/%d ", min(r.top+bodyH, len(r.lines)), len(r.lines))), W)
 	return strings.Join(append(append([]string{head, ""}, fit(body, bodyH)...), keys...), "\n")
 }

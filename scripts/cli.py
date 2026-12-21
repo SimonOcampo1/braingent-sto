@@ -1081,14 +1081,34 @@ def _emit(obj):
     print(json.dumps(obj, ensure_ascii=False), flush=True)
 
 
+# The steps a full sync says, pull and push (fetch and merge say twice); some
+# are skipped when there is nothing to do, so the bar may jump at the end.
+SYNC_STEPS = 13
+_said = None  # steps said in the running sync; None outside one
+
+
 def _step(key):
-    _emit({"step": t(key)})
+    global _said
+    line = {"step": t(key)}
+    if _said is not None:
+        _said += 1
+        line["pct"] = min(95, round(100 * _said / SYNC_STEPS))
+    _emit(line)
 
 
 def _act_sync(cwd=None, all_chats=False):
     """Pull, move chats, push. With `cwd`, that project's chats both ways (the
     band). With `all_chats`, every project's chats up and none down (the TUI:
     old chats only in the cloud are brought by hand, never in bulk)."""
+    global _said
+    _said = 0
+    try:
+        return _sync(cwd, all_chats)
+    finally:
+        _said = None
+
+
+def _sync(cwd, all_chats):
     res = srv.sync_pull(_step)
     if res.get("error"):
         return {"error": res["error"]}

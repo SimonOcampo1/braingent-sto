@@ -523,3 +523,23 @@ func TestSettingsSectionsCarryNoCount(t *testing.T) {
 		t.Fatal("no section titles in settings")
 	}
 }
+
+func TestAMultilineTitleStaysOnItsRow(t *testing.T) {
+	m := loadedModel(t)
+	it := &item{kind: "chat", title: "Auto-merging scripts/x.py\n/...\tmore", group: "p"}
+	r := ansi.Strip(m.row(it, 100, false))
+	if strings.Contains(r, "\n") || !strings.Contains(r, "Auto-merging scripts/x.py /... more") {
+		t.Fatalf("row broke or lost the title: %q", r)
+	}
+}
+
+func TestASyncShowsItsPercentInTheCard(t *testing.T) {
+	m := loadedModel(t)
+	m.ch = make(chan tea.Msg, 1)
+	var tm tea.Model = m
+	tm, _ = tm.Update(stepMsg{text: "Pushing", pct: 40})
+	v := ansi.Strip(tm.(Model).View().Content)
+	if !strings.Contains(v, "40%") || !strings.Contains(v, "█") || !strings.Contains(v, "Pushing") {
+		t.Fatalf("no bar in the card:\n%s", v)
+	}
+}

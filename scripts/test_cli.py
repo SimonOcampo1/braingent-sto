@@ -1141,6 +1141,31 @@ def test_act_streams_steps_and_ends_in_exactly_one_final_line():
          cli.srv.local_project_path, cli.srv.forget) = real
 
 
+
+def test_sync_steps_carry_a_rising_percent():
+    import contextlib, io
+    def pull(say):
+        for k in ("s_fetch", "s_merge", "s_apply", "s_import"):
+            say(k)
+        return {}
+    def push(say):
+        for k in ("s_fetch", "s_sessions", "s_config", "s_memory", "s_add", "s_commit", "s_push"):
+            say(k)
+        return {}
+    old = cli.srv.sync_pull, cli.srv.sync_push
+    cli.srv.sync_pull, cli.srv.sync_push = pull, push
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            cli._act_sync()
+    finally:
+        cli.srv.sync_pull, cli.srv.sync_push = old
+    pcts = [json.loads(l)["pct"] for l in out.getvalue().splitlines() if l.strip()]
+    assert len(pcts) == 11 and pcts == sorted(pcts) and 0 < pcts[0] and pcts[-1] <= 100, pcts
+    with contextlib.redirect_stdout(io.StringIO()) as o:
+        cli._step("s_fetch")   # outside a sync: a step with no percent
+    assert "pct" not in json.loads(o.getvalue())
+
 if __name__ == "__main__":
     test_cached_sessions_reuses_entry_and_reparses_on_change()
     test_cached_sessions_drops_deleted_and_survives_corrupt_cache()
@@ -1148,6 +1173,7 @@ if __name__ == "__main__":
     test_search_finds_prompts_reloaded_from_cache()
     test_setup_adds_the_recall_hook_once_and_keeps_the_others()
     test_color_off_emits_no_ansi()
+    test_sync_steps_carry_a_rising_percent()
     test_unknown_command_lists_valid_ones()
     test_no_args_defaults_to_status()
     test_bad_arity_is_a_usage_error()

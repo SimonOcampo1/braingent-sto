@@ -193,7 +193,7 @@ func (c Client) DataCtx(ctx context.Context, v any, view string, args ...string)
 
 // Act runs `braingent act args...`, calling step for each progress line, and
 // returns the final line's message or its error.
-func (c Client) Act(step func(string), args ...string) (string, error) {
+func (c Client) Act(step func(string, int), args ...string) (string, error) {
 	cmd := exec.Command(c.Bin, append([]string{"act"}, args...)...)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
@@ -204,6 +204,7 @@ func (c Client) Act(step func(string), args ...string) (string, error) {
 	}
 	var final struct {
 		Step    string `json:"step"`
+		Pct     int    `json:"pct"`
 		Done    bool   `json:"done"`
 		Message string `json:"message"`
 	}
@@ -215,7 +216,7 @@ func (c Client) Act(step func(string), args ...string) (string, error) {
 			continue
 		}
 		if json.Unmarshal(sc.Bytes(), &final) == nil && final.Step != "" && !final.Done {
-			step(final.Step)
+			step(final.Step, final.Pct)
 			final.Step = ""
 		}
 	}
