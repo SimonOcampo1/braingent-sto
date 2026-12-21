@@ -55,3 +55,7 @@ foreach ($target in $targets) {
         Write-Host "braingent CLI installed in $target (repo: $repo)"
     }
 }
+
+# Wire the recall hook and the MCP server into Claude Code, as install_cli.sh
+# does. Idempotent; a failure here must not stop start.cmd.
+try { python "$repo\scripts\cli.py" setup } catch { Write-Host "braingent setup skipped: $_" }

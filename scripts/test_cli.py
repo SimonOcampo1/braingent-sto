@@ -161,6 +161,19 @@ def test_search_finds_prompts_reloaded_from_cache():
         assert len(hits) == 1 and hits[0]["id"] == sid
 
 
+def test_setup_on_windows_names_python_and_swaps_a_stale_path():
+    win = ["C:/Program Files/Python312/python.exe", "C:/repos/braingent/scripts/cli.py", "recall"]
+    with tempfile.TemporaryDirectory() as d:
+        settings = Path(d) / "settings.json"
+        old = {"hooks": [{"type": "command", "command": '"C:/old/python.exe" "C:/old/scripts/cli.py" recall'}]}
+        settings.write_text(json.dumps({"hooks": {"SessionStart": [old]}}), encoding="utf-8")
+        assert cli.install_recall_hook(Path(d), win) is True
+        assert cli.install_recall_hook(Path(d), win) is False
+        starts = json.loads(settings.read_text(encoding="utf-8"))["hooks"]["SessionStart"]
+        assert [h["hooks"][0]["command"] for h in starts] == [
+            '"C:/Program Files/Python312/python.exe" C:/repos/braingent/scripts/cli.py recall'], starts
+
+
 def test_setup_adds_the_recall_hook_once_and_keeps_the_others():
     with tempfile.TemporaryDirectory() as d:
         settings = Path(d) / "settings.json"
@@ -1172,6 +1185,7 @@ if __name__ == "__main__":
     test_cached_sessions_fills_the_project_path_registry()
     test_search_finds_prompts_reloaded_from_cache()
     test_setup_adds_the_recall_hook_once_and_keeps_the_others()
+    test_setup_on_windows_names_python_and_swaps_a_stale_path()
     test_color_off_emits_no_ansi()
     test_sync_steps_carry_a_rising_percent()
     test_unknown_command_lists_valid_ones()

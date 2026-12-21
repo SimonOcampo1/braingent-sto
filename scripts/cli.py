@@ -774,22 +774,38 @@ def cmd_keep(sid=""):
                          kb=max(1, res["bytes"] // 1024))}
 
 
-# ponytail: `braingent` must be a real executable on PATH (POSIX launchers);
-# Windows needs a .cmd shim before this hook can run there.
-RECALL_HOOK = {"hooks": [{"type": "command", "command": "braingent recall", "timeout": 10}]}
+def self_cmd(*args):
+    """How Claude Code should run braingent. POSIX: the `braingent` launcher on
+    PATH. Windows: python and this file outright, because hooks run in Git Bash
+    and the MCP server is spawned without a shell, and neither finds the
+    PowerShell function or a .cmd shim. Moving the repo there needs
+    `braingent setup` again, which swaps the stale path."""
+    if os.name != "nt":
+        return ["braingent", *args]
+    return [Path(sys.executable).as_posix(), Path(__file__).resolve().as_posix(), *args]
 
 
-def install_recall_hook(claude_dir) -> bool:
-    """Put `braingent recall` in SessionStart. True when it was missing."""
+def _is_recall(hook) -> bool:
+    return any(h.get("command", "").endswith(" recall") and
+               ("braingent" in h["command"] or "cli.py" in h["command"])
+               for h in hook.get("hooks", []))
+
+
+def install_recall_hook(claude_dir, argv=None) -> bool:
+    """Put braingent's `recall` in SessionStart, replacing an older braingent
+    recall hook (a stale path). True when settings.json changed."""
+    argv = argv or self_cmd("recall")
+    command = " ".join(f'"{a}"' if " " in a else a for a in argv)
     f = Path(claude_dir) / "settings.json"
     try:
         data = json.loads(f.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         data = {}
     starts = data.setdefault("hooks", {}).setdefault("SessionStart", [])
-    if any("braingent recall" in json.dumps(h) for h in starts):
+    hook = {"hooks": [{"type": "command", "command": command, "timeout": 10}]}
+    if hook in starts:
         return False
-    starts.append(RECALL_HOOK)
+    starts[:] = [h for h in starts if not _is_recall(h)] + [hook]
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return True
@@ -805,7 +821,7 @@ def cmd_setup():
     elif subprocess.run([claude, "mcp", "get", "braingent"], capture_output=True).returncode == 0:
         lines.append(t("cli_setup_mcp_had"))
     else:
-        r = subprocess.run([claude, "mcp", "add", "--scope", "user", "braingent", "--", "braingent", "mcp"],
+        r = subprocess.run([claude, "mcp", "add", "--scope", "user", "braingent", "--", *self_cmd("mcp")],
                            capture_output=True, text=True)
         lines.append(t("cli_setup_mcp") if r.returncode == 0 else t("cli_setup_mcp_failed", err=r.stderr.strip()[:200]))
     return {"message": "\n".join(lines)}
