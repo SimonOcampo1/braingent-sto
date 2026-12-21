@@ -661,6 +661,13 @@ def _apply_tree(src_root: Path, dest_root: Path, home: str, backup: Path, dry: b
             blob = f.read_bytes()
         if _same(target, text, blob):
             continue
+        # A local file newer than the repo's copy is an edit this machine has
+        # not pushed yet: the next push exports it. Writing over it here is how
+        # a hook added to settings.json vanished on 20 dec 2026. git rewrites a
+        # repo file (and its mtime) only when a merge changes it, so a newer
+        # repo copy still means the change came from the remote.
+        if target.exists() and target.stat().st_mtime > f.stat().st_mtime:
+            continue
         applied += 1
         if dry:
             continue

@@ -646,6 +646,28 @@ def test_a_pulled_settings_json_still_parses():
         assert md == f"run {home_b}\\.claude\\hooks\\statusline.ps1 nightly\n", md
 
 
+def test_pull_never_clobbers_a_local_edit_not_yet_pushed():
+    # 20 dec 2026: a hook added to settings.json vanished when a pull ran
+    # before the next push exported it. Newer local file = ours to export.
+    with tempfile.TemporaryDirectory() as repo, tempfile.TemporaryDirectory() as b:
+        cfg, dst = Path(repo) / "config", Path(b)
+        (cfg / "settings").mkdir(parents=True)
+        remote = cfg / "settings" / "settings.json"
+        remote.write_text('{"a": 1}', encoding="utf-8")
+        os.utime(remote, (1_000_000, 1_000_000))
+        local = dst / "settings.json"
+        local.write_text('{"a": 1, "hooks": {}}', encoding="utf-8")
+        assert apply_config(["settings"], claude_dir=dst, repo_config=cfg, dry=True) == 0
+        apply_config(["settings"], claude_dir=dst, repo_config=cfg)
+        assert "hooks" in local.read_text(encoding="utf-8")
+        # a change that arrives from the remote later still lands
+        remote.write_text('{"a": 2}', encoding="utf-8")
+        os.utime(remote, None)
+        os.utime(local, (1_000_000, 1_000_000))
+        apply_config(["settings"], claude_dir=dst, repo_config=cfg)
+        assert json.loads(local.read_text(encoding="utf-8")) == {"a": 2}
+
+
 def test_config_sync_roundtrip():
     with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as repo, \
          tempfile.TemporaryDirectory() as b:
@@ -672,6 +694,7 @@ def test_config_sync_roundtrip():
         # apply onto machine B with a different home; pre-existing file gets backed up
         dst = Path(b)
         (dst / "CLAUDE.md").write_text("old content", encoding="utf-8")
+        os.utime(dst / "CLAUDE.md", (1_000_000, 1_000_000))  # stale, older than the repo's
         home_b = "C:\\Users\\Bob"
         applied = apply_config(["claude-md", "settings", "skills"],
                                claude_dir=dst, repo_config=cfg, home=home_b)
@@ -2281,6 +2304,7 @@ if __name__ == "__main__":
     test_an_unknown_agent_falls_back_instead_of_exploding()
     test_bring_installs_one_skill_the_repo_carries_and_resolves_home()
     test_apply_config_and_bring_share_one_copy_loop()
+    test_pull_never_clobbers_a_local_edit_not_yet_pushed()
     test_memory_neighbours_is_one_level_and_both_directions()
     test_memory_neighbours_reuses_the_graphs_own_link_resolution()
     test_project_slug_matches_what_claude_code_writes_on_disk()
