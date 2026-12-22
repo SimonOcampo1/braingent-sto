@@ -2237,6 +2237,29 @@ def test_delete_memory_takes_every_copy_here_and_in_the_cloud():
         assert srv.delete_memory("p", "../../x", knowledge_memory=mem) is not None
 
 
+def test_export_config_keeps_skill_code_intact():
+    """The prose-secret rule ("password: x", "token = x") rewrote skill code:
+    `let tokens = [...]` and `const TOKEN_SEL = /.../` came back as
+    `[REDACTED]`, and hallmark, impeccable and last30days stopped running on
+    every machine. Code files only lose real token shapes; prose keeps the
+    full redaction."""
+    with tempfile.TemporaryDirectory() as d:
+        claude, cfg = Path(d) / "claude", Path(d) / "cfg"
+        sk = claude / "skills" / "tool" / "scripts"
+        sk.mkdir(parents=True)
+        code = ("let tokens = [a1, b2];\n"
+                "const TOKEN_SEL = /^(?::root|\\[data-theme\\])$/i;\n"
+                "secret_key = os.environ['X_1']\n")
+        (sk / "lint.mjs").write_text(code, encoding="utf-8")
+        (sk / "leak.py").write_text("GH = 'ghp_" + "a" * 30 + "'\n", encoding="utf-8")
+        (sk.parent / "SKILL.md").write_text("password: hunter2!", encoding="utf-8")
+        export_config(["skills"], claude_dir=claude, repo_config=cfg)
+        out = cfg / "skills" / "skills" / "tool"
+        assert (out / "scripts" / "lint.mjs").read_text(encoding="utf-8") == code
+        assert "ghp_" not in (out / "scripts" / "leak.py").read_text(encoding="utf-8")
+        assert "hunter2" not in (out / "SKILL.md").read_text(encoding="utf-8")
+
+
 if __name__ == "__main__":
     test_session_meta()
     test_session_meta_redacts_title()
@@ -2263,6 +2286,7 @@ if __name__ == "__main__":
     test_memory_dirs_ignores_projects_without_memory()
     test_export_memory_mirrors_union()
     test_export_memory_skips_index_and_redacts()
+    test_export_config_keeps_skill_code_intact()
     test_export_memory_deletes_stale_only_in_own_machine()
     test_import_memory_unions_machines_newest_wins()
     test_import_memory_does_not_clobber_newer_local()

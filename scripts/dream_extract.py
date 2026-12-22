@@ -58,8 +58,13 @@ _LABELED_RE = re.compile(
 )
 
 
+def _redact_tokens(s):
+    """Only the token shapes. For code, where `token = x` is a variable."""
+    return _SECRET_RE.sub("[REDACTED]", s)
+
+
 def _redact(s):
-    s = _SECRET_RE.sub("[REDACTED]", s)
+    s = _redact_tokens(s)
     return _LABELED_RE.sub(lambda m: (m.group(1) or m.group(2)) + "[REDACTED]", s)
 
 

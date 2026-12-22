@@ -489,8 +489,8 @@ def _managed(rel: Path) -> bool:
     return any(rel.parts[:len(m)] == m for m in CONFIG_MANAGED)
 
 
-_TEXT_EXT = {".md", ".json", ".txt", ".yaml", ".yml", ".toml",
-             ".js", ".mjs", ".cjs", ".ts", ".py", ".ps1", ".sh"}
+_CODE_EXT = {".js", ".mjs", ".cjs", ".ts", ".py", ".ps1", ".sh"}
+_TEXT_EXT = {".md", ".json", ".txt", ".yaml", ".yml", ".toml"} | _CODE_EXT
 
 
 def get_sync_prefs() -> list[str]:
@@ -595,7 +595,10 @@ def export_config(modules, claude_dir=None, repo_config=None, home=None,
             out = dest_root / rel
             text = blob = None
             if f.suffix.lower() in _TEXT_EXT:
-                text = dx._redact(_tokenize(f.read_text(encoding="utf-8", errors="replace"), home))
+                # code only loses real token shapes: the prose rule reads
+                # `tokens = [...]` as a secret and breaks the script
+                redact = dx._redact_tokens if f.suffix.lower() in _CODE_EXT else dx._redact
+                text = redact(_tokenize(f.read_text(encoding="utf-8", errors="replace"), home))
             else:
                 blob = f.read_bytes()
             if _same(out, text, blob):
